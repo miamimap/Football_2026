@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>FIFA World Cup 2026 – Map</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<style>
+body, html { margin:0; padding:0; height:100%; font-family: Arial, sans-serif; }
+#map { position:absolute; top:0; bottom:0; right:0; left:320px; }
+#sidebar { position:absolute; top:0; left:0; width:320px; bottom:0; background:#f9f9f9; border-right:1px solid #ccc; overflow-y:auto; padding:10px; }
+#sidebar h2 { margin-top:0; text-align:center; color:#0057b8; }
+.city-item { padding:8px 10px; cursor:pointer; border-bottom:1px solid #ddd; }
+.city-item:hover { background:#e0f0ff; }
+.filter-section { margin-bottom:15px; text-align:center; }
+.legend { position:absolute; bottom:20px; left:340px; background:white; padding:10px; border-radius:5px; box-shadow:0 0 6px rgba(0,0,0,0.15); font-size:13px; line-height:1.3; }
+.legend strong { color:#0057b8; }
+button { margin:3px; padding:5px 8px; cursor:pointer; border:1px solid #0057b8; background:#fff; border-radius:3px; color:#0057b8; }
+button:hover { background:#e0f0ff; }
+.popup-title { font-weight:bold; font-size:14px; margin-bottom:5px; }
+.popup-text { font-size:13px; line-height:1.3; }
+</style>
+</head>
+<body>
+
+<div id="sidebar">
+  <h2>World Cup 2026 Stadiums</h2>
+  <div class="filter-section">
+    <strong>Filter by Country:</strong><br>
+    <button onclick="filterCountry('all')">All</button>
+    <button onclick="filterCountry('USA')">USA</button>
+    <button onclick="filterCountry('Canada')">Canada</button>
+    <button onclick="filterCountry('Mexico')">Mexico</button>
+    <br><br>
+    <button onclick="zoomAll()">Zoom to All Stadiums</button>
+  </div>
+  <div id="cities-list"></div>
+</div>
+
+<div id="map"></div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const map = L.map('map').setView([39.5, -98.35], 4);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{ attribution:'&copy; OpenStreetMap contributors'}).addTo(map);
+
+const stadiums = [
+  {id:'sofi', name:"SoFi Stadium", city:"Los Angeles, CA", country:"USA", capacity:"70,240", address:"1001 Stadium Dr, Inglewood, CA 90301", coords:[33.9535,-118.3392], transport:[[34.0522,-118.2437],[33.9535,-118.3392]], walk:[[33.9638,-118.3530],[33.9535,-118.3392]], parking:[[33.9560,-118.3450]], shuttle:[[33.9500,-118.3400]]},
+  {id:'att', name:"AT&T Stadium", city:"Dallas, TX", country:"USA", capacity:"80,000", address:"1 AT&T Way, Arlington, TX 76011", coords:[32.7473,-97.0945], transport:[[32.7767,-96.7970],[32.7473,-97.0945]], walk:[[32.7550,-97.1100],[32.7473,-97.0945]], parking:[[32.7485,-97.1000]], shuttle:[[32.7450,-97.0950]]},
+  {id:'nrg', name:"NRG Stadium", city:"Houston, TX", country:"USA", capacity:"72,220", address:"1 NRG Park, Houston, TX 77054", coords:[29.6847,-95.4107], transport:[[29.7604,-95.3698],[29.6847,-95.4107]], walk:[[29.6900,-95.4200],[29.6847,-95.4107]], parking:[[29.6865,-95.4120]], shuttle:[[29.6820,-95.4080]]},
+  {id:'metlife', name:"MetLife Stadium", city:"New York / New Jersey", country:"USA", capacity:"82,500", address:"1 MetLife Stadium Dr, East Rutherford, NJ 07073", coords:[40.8135,-74.0745], transport:[[40.7128,-74.0060],[40.8135,-74.0745]], walk:[[40.8050,-74.0800],[40.8135,-74.0745]], parking:[[40.8150,-74.0780]], shuttle:[[40.8100,-74.0720]]},
+  {id:'levis', name:"Levi's Stadium", city:"San Francisco Bay Area, CA", country:"USA", capacity:"68,500", address:"4900 Marie P DeBartolo Way, Santa Clara, CA 95054", coords:[37.4030,-121.9700], transport:[[37.7749,-122.4194],[37.4030,-121.9700]], walk:[[37.4100,-121.9800],[37.4030,-121.9700]], parking:[[37.4050,-121.9750]], shuttle:[[37.4000,-121.9680]]},
+  {id:'lincoln', name:"Lincoln Financial Field", city:"Philadelphia, PA", country:"USA", capacity:"69,796", address:"1020 Pattison Ave, Philadelphia, PA 19148", coords:[39.9008,-75.1675], transport:[[39.9526,-75.1652],[39.9008,-75.1675]], walk:[[39.9030,-75.1700],[39.9008,-75.1675]], parking:[[39.9020,-75.1690]], shuttle:[[39.9050,-75.1650]]},
+  {id:'lumen', name:"Lumen Field", city:"Seattle, WA", country:"USA", capacity:"68,740", address:"800 Occidental Ave S, Seattle, WA 98134", coords:[47.5952,-122.3316], transport:[[47.6062,-122.3321],[47.5952,-122.3316]], walk:[[47.5960,-122.3350],[47.5952,-122.3316]], parking:[[47.5970,-122.3330]], shuttle:[[47.5940,-122.3300]]},
+  {id:'mercedes', name:"Mercedes-Benz Stadium", city:"Atlanta, GA", country:"USA", capacity:"71,000", address:"1 AMB Dr NW, Atlanta, GA 30313", coords:[33.7550,-84.4008], transport:[[33.7490,-84.3880],[33.7550,-84.4008]], walk:[[33.7570,-84.4050],[33.7550,-84.4008]], parking:[[33.7560,-84.4020]], shuttle:[[33.7540,-84.3980]]},
+  {id:'hardrock', name:"Hard Rock Stadium", city:"Miami, FL", country:"USA", capacity:"65,326", address:"347 Don Shula Dr, Miami Gardens, FL 33056", coords:[25.9580,-80.2389], transport:[[25.7617,-80.1918],[25.9580,-80.2389]], walk:[[25.9550,-80.2450],[25.9580,-80.2389]], parking:[[25.9600,-80.2400]], shuttle:[[25.9570,-80.2370]]},
+  {id:'gillette', name:"Gillette Stadium", city:"Boston, MA", country:"USA", capacity:"65,878", address:"1 Patriot Pl, Foxborough, MA 02035", coords:[42.0909,-71.2643], transport:[[42.3601,-71.0589],[42.0909,-71.2643]], walk:[[42.0850,-71.2680],[42.0909,-71.2643]], parking:[[42.0920,-71.2660]], shuttle:[[42.0890,-71.2630]]},
+  {id:'arrowhead', name:"Arrowhead Stadium", city:"Kansas City, MO", country:"USA", capacity:"76,416", address:"1 Arrowhead Dr, Kansas City, MO 64129", coords:[39.0489,-94.4839], transport:[[39.0997,-94.5786],[39.0489,-94.4839]], walk:[[39.0510,-94.4850],[39.0489,-94.4839]], parking:[[39.0500,-94.4840]], shuttle:[[39.0470,-94.4820]]},
+  {id:'bcplace', name:"BC Place", city:"Vancouver, BC", country:"Canada", capacity:"54,500", address:"777 Pacific Blvd, Vancouver, BC V6B 4Y8", coords:[49.2767,-123.1119], transport:[[49.2827,-123.1207],[49.2767,-123.1119]], walk:[[49.2775,-123.1135],[49.2767,-123.1119]], parking:[[49.2780,-123.1120]], shuttle:[[49.2750,-123.1100]]},
+  {id:'bmofield', name:"BMO Field", city:"Toronto, ON", country:"Canada", capacity:"30,000", address:"170 Princes' Blvd, Toronto, ON M6K 3C3", coords:[43.6332,-79.4186], transport:[[43.6510,-79.3470],[43.6332,-79.4186]], walk:[[43.6320,-79.4195],[43.6332,-79.4186]], parking:[[43.6340,-79.4170]], shuttle:[[43.6310,-79.4190]]},
+  {id:'azteca', name:"Estadio Azteca", city:"Mexico City", country:"Mexico", capacity:"87,523", address:"Calzada de Tlalpan 3465, Mexico City", coords:[19.3029,-99.1505], transport:[[19.4326,-99.1332],[19.3029,-99.1505]], walk:[[19.3050,-99.1550],[19.3029,-99.1505]], parking:[[19.3040,-99.1520]], shuttle:[[19.3010,-99.1490]]},
+  {id:'bbva', name:"Estadio BBVA", city:"Monterrey", country:"Mexico", capacity:"53,500", address:"Av. de los Leones 555, Monterrey", coords:[25.6692,-100.2446], transport:[[25.6866,-100.3161],[25.6692,-100.2446]], walk:[[25.6705,-100.2460],[25.6692,-100.2446]], parking:[[25.6700,-100.2450]], shuttle:[[25.6680,-100.2430]]},
+  {id:'akron', name:"Estadio Akron", city:"Guadalajara", country:"Mexico", capacity:"46,232", address:"Av. Adolfo López Mateos Sur 1514, Zapopan", coords:[20.6829,-103.4626], transport:[[20.6597,-103.3496],[20.6829,-103.4626]], walk:[[20.6835,-103.4650],[20.6829,-103.4626]], parking:[[20.6840,-103.4630]], shuttle:[[20.6810,-103.4610]]}
+];
+
+const markers={}, transportLayers={}, walkingLayers={}, parkingMarkers={}, shuttleMarkers={};
+const citiesList = document.getElementById('cities-list');
+
+stadiums.forEach(stadium=>{
+  const stadiumIcon = L.icon({iconUrl:'https://img.icons8.com/color/48/000000/soccer-ball.png', iconSize:[32,32], iconAnchor:[16,32]});
+  const marker = L.marker(stadium.coords,{icon:stadiumIcon}).addTo(map)
+    .bindPopup(`<div class="popup-title">⚽ ${stadium.name}</div>
+                <div class="popup-text"><b>City:</b> ${stadium.city}<br>
+                <b>Address:</b> ${stadium.address}<br>
+                <b>Capacity:</b> ${stadium.capacity}</div>`);
+  markers[stadium.id]=marker;
+
+  transportLayers[stadium.id]=L.polyline(stadium.transport,{color:'blue',weight:4,dashArray:'10,10',opacity:0.7});
+  walkingLayers[stadium.id]=L.polyline(stadium.walk,{color:'green',weight:4,opacity:0.8});
+
+  const parkingIcon = L.icon({iconUrl:'https://img.icons8.com/color/48/000000/parking.png', iconSize:[28,28], iconAnchor:[14,28]});
+  parkingMarkers[stadium.id] = stadium.parking.map(p=>L.marker(p,{icon:parkingIcon}).bindPopup('🅿️ Parking'));
+
+  const shuttleIcon = L.icon({iconUrl:'https://img.icons8.com/color/48/000000/bus.png', iconSize:[28,28], iconAnchor:[14,28]});
+  shuttleMarkers[stadium.id] = stadium.shuttle.map(s=>L.marker(s,{icon:shuttleIcon}).bindPopup('🚇 Shuttle / Public Transport'));
+
+  const div=document.createElement('div');
+  div.className='city-item';
+  div.textContent=`${stadium.name} (${stadium.city})`;
+  div.dataset.country=stadium.country;
+  div.onclick=()=>{
+    map.setView(stadium.coords,14);
+    marker.openPopup();
+    Object.values(transportLayers).forEach(l=>map.removeLayer(l));
+    Object.values(walkingLayers).forEach(l=>map.removeLayer(l));
+    Object.values(parkingMarkers).flat().forEach(m=>map.removeLayer(m));
+    Object.values(shuttleMarkers).flat().forEach(m=>map.removeLayer(m));
+    transportLayers[stadium.id].addTo(map);
+    walkingLayers[stadium.id].addTo(map);
+    parkingMarkers[stadium.id].forEach(m=>m.addTo(map));
+    shuttleMarkers[stadium.id].forEach(m=>m.addTo(map));
+  };
+  citiesList.appendChild(div);
+});
+
+function filterCountry(country){
+  document.querySelectorAll('.city-item').forEach(item=>{
+    if(country==='all') item.style.display='block';
+    else item.dataset.country===country ? item.style.display='block' : item.style.display='none';
+  });
+}
+
+function zoomAll(){
+  const group = L.featureGroup(Object.values(markers));
+  map.fitBounds(group.getBounds().pad(0.2));
+}
+
+const legend = L.control({position:'bottomleft'});
+legend.onAdd=function(){ const div=L.DomUtil.create('div','legend'); div.innerHTML=`<strong>Legend</strong><br>
+<span style="color:blue;">&#8212;&#8212;&#8212;</span> Transport route<br>
+<span style="color:green;">&#8212;&#8212;&#8212;</span> Walking path<br>
+⚽ Stadium marker<br>
+🅿️ Parking<br>
+🚇 Shuttle / Public Transport`; return div;};
+legend.addTo(map);
+</script>
+</body>
+</html>
